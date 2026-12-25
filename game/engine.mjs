@@ -25,7 +25,7 @@ const push = r => { r.dirty = false; for (const p of r.players) if (p.ws) send(p
 
 /* ---------- flow ---------- */
 function phase(r, name, s) { r.phase = name; secs(r, s); r.dirty = true; }
-const api = r => ({ active: () => active(r), humans: () => r.players.filter(p => p.ws).map(p => p.id), bot: id => !!by(r, id)?.bot, phase: (n, s) => phase(r, n, s), send: (id, m) => { const p = by(r, id); if (p) send(p, m); }, all: m => { for (const p of r.players) if (p.ws) send(p, m); }, score: (id, n) => { const p = by(r, id); if (p) p.score += n; } });
+const api = r => ({ active: () => active(r), humans: () => r.players.filter(p => p.ws).map(p => p.id), bot: id => !!by(r, id)?.bot, name: id => by(r, id)?.name || 'Someone', phase: (n, s) => phase(r, n, s), send: (id, m) => { const p = by(r, id); if (p) send(p, m); }, all: m => { for (const p of r.players) if (p.ws) send(p, m); }, score: (id, n) => { const p = by(r, id); if (p) p.score += n; } });
 const minP = r => GAMES[r.game].min;
 const addBot = r => r.players.push(mk(r, pick(BOTS.filter(n => !r.players.some(x => x.name === n))), true));
 function start(r) {

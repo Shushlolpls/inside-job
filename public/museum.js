@@ -33,3 +33,7 @@ export function route(ax, az, bx, bz) { // shortest walk through cell centres
   for (let h = 0; h < q.length && !(e in from); h++) { const c = q[h]; for (const d of [1, -1, w, -w, w + 1, w - 1, -w + 1, -w - 1]) { const n = c + d; if (n in from || !ok(n)) continue; const dx = n % w - c % w; if (Math.abs(dx) > 1 || Math.abs(d) > 1 && Math.abs(d) !== w && !(ok(c + dx) && ok(c + d - dx))) continue; from[n] = c; q.push(n); } }
   if (!(e in from)) return []; const out = [{ x: bx, z: bz }]; for (let c = from[e]; c > -1 && c !== s; c = from[c]) out.unshift({ x: (c % w + .5) * CELL, z: ((c / w | 0) + .5) * CELL }); return out;
 }
+// Named places, so people can say where they were.
+export const ROOMS = [['Armoury', 7, 5], ['Crown Room', 19, 5], ['Bone Room', 31, 5], ['West Hall', 7, 16], ['Hearse', 19, 16], ['East Hall', 31, 16], ['Mask Room', 7, 26], ['Crypt', 19, 26], ['Clock Room', 31, 26]];
+export const roomOf = (x, z) => ROOMS[(z < 11 ? 0 : z < 21 ? 3 : 6) + (x < 13 ? 0 : x < 25 ? 1 : 2)][0];
+export const inRoom = r => r === 'Hearse' ? 'by the hearse' : 'in the ' + r;

@@ -2,7 +2,7 @@
 
 3D party games for phones and computers, joined with a room code. The host picks the game in the lobby.
 
-- **Blackout** (2 to 8, bots fill up to 6): rob a museum. One player is a traitor who cuts the lights and frames people in the dark.
+- **Blackout** (2 to 8, bots fill up to 6): rob a museum. One player is a traitor who cuts the lights and frames people in the dark. Meetings have live chat, private clues and a bell. Bots talk too.
 - **Trap Makers** (2 to 8): build a trap section, clear it to lock it in, race through everyone's. The loser adds a rule that stacks.
 
 - `npm install`, then `npm run dev` and open http://localhost:8888
