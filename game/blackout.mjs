@@ -88,7 +88,7 @@ export const blackout = {
     for (const i of hit) { g.heat[i] = (g.heat[i] || 0) + (nice ? -1 : ask ? 0 : 1.5); if (bots.includes(i)) this.queue(g, i, nice ? pick(['Thank you. Finally, some sense.', 'See? Told you.']) : this.alibi(g, i, !ask), 1.5 + Math.random() * 2); }
     if (ask && !hit.length) shuffle(bots).slice(0, 3).forEach((i, k) => this.queue(g, i, /who/.test(low) ? this.hunch(g, i) : this.alibi(g, i), 1.5 + k * 2 + Math.random()));
   },
-  queue(g, id, m, wait) { if (m && g.lines.filter(l => l.id === id).length < 3) g.lines.push({ id, m, at: now() + s(wait) }); },
+  queue(g, id, m, wait) { if (m && !g.lines.some(l => l.m === m) && !g.chat.some(c => c.by !== id && c.m === m) && g.lines.filter(l => l.id === id).length < 3) g.lines.push({ id, m, at: now() + s(wait) }); },
   // Crew bots tell the truth. A traitor bot makes up where it was.
   alibi(g, id, blamed) {
     const w = g.saw[id], evil = id === g.traitor; let room = w?.room || g.meet.rooms[id]; if (evil && room === g.meet.room) room = pick(['Armoury', 'Bone Room', 'Mask Room', 'Clock Room'].filter(x => x !== g.meet.room)); const near = (w?.near || []).filter(i => g.alive.includes(i));
@@ -101,7 +101,7 @@ export const blackout = {
     const pal = (w?.near || []).find(i => g.alive.includes(i)); return pal && chance(.6) ? `${g.names[pal]} was with me when the lights went out.` : pick(['I didn’t see a thing.', 'It was too dark. Anyone get a photo?', 'Where was everyone?']);
   },
   script(g, id) {
-    const v = g.meet.victim, evil = id === g.traitor; this.queue(g, id, v ? chance(.35) ? pick([`Poor ${g.names[v]}.`, `Not ${g.names[v]}!`, 'Well, that’s one less share of the gold.', 'I hate this museum.']) : this.alibi(g, id) : pick(['Who rang the bell?', 'I was busy. What is it?', 'This had better be good.']), 2 + Math.random() * 9);
+    const v = g.meet.victim, evil = id === g.traitor; this.queue(g, id, v ? chance(.35) ? pick([`Poor ${g.names[v]}.`, `Not ${g.names[v]}!`, 'Well, that’s one less share of the gold.', 'I hate this museum.']) : this.alibi(g, id) : pick(['Who rang the bell?', 'I was busy. What is it?', 'This had better be good.', 'Is someone hurt?', 'I nearly had that gold!', 'Go on then, who is it?']), 2 + Math.random() * 9);
     if (chance(evil ? .9 : .7)) this.queue(g, id, this.hunch(g, id), 12 + Math.random() * 16);
     const shot = g.photos.find(p => p.by === id && !p.shown && p.seen.length); if (shot && !evil) g.lines.push({ id, photo: true, at: now() + s(7 + rnd(12)) });
   },
