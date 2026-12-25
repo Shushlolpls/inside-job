@@ -57,3 +57,6 @@ ol{margin:0;padding-left:24px;display:grid;gap:6px}
 .prog{height:34px;position:relative;border-bottom:3px solid var(--line);margin-right:30px}.prog img{position:absolute;bottom:0;width:30px;height:32px;opacity:.6}.prog .me{opacity:1;z-index:1}
 @media(max-height:700px){.tools .key{min-height:74px}.pad .key{height:15vh}.tm{gap:7px}}
 .flip{transform:scaleY(-1)}.sw .rule{flex-direction:column;min-height:66px;gap:2px}.rule small{font:500 18px/1.2 Grenze,serif;color:var(--soft)}
+/* Room for the host's badge, which sits fixed in the bottom right corner. */
+#app{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}.stick{bottom:64px;box-shadow:0 64px 0 var(--bg)}
+@media(max-height:700px){.pad .key{height:13vh}}
