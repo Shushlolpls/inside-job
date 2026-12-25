@@ -1,0 +1,5 @@
+[build]
+  publish = "public"
+  command = "echo ready"
+[build.environment]
+  NODE_VERSION = "24"
