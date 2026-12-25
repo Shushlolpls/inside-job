@@ -7,7 +7,7 @@ const { default: server } = await import('../netlify/server/index.mjs'); await n
 const open = first => new Promise(ok => { const w = new WebSocket(`ws://localhost:${server.address().port}/ws`), c = { p: {}, splats: 0, saves: [], tx: m => w.send(JSON.stringify(m)), w }; w.on('open', () => c.tx(first)); w.on('message', d => { const m = JSON.parse(d); if (m.t === 'joined') c.code = m.code; if (m.t === 'state') { c.S = m; ok(c); } if (m.t === 'p') c.p = m.d; if (m.t === 'splat') c.splats++; if (m.t === 'saved') c.saves.push(m.ok); }); });
 const until = async (f, ms = 40000) => { const t = Date.now(); while (!f()) { if (Date.now() - t > ms) throw new Error('timeout ' + f); await new Promise(r => setTimeout(r, 30)); } };
 const A = await open({ t: 'create', name: 'A' }), B = await open({ t: 'join', code: A.code, name: 'B' }), S = Number(process.env.GAME_SPEED) || 1;
-B.tx({ t: 'game', id: 'traps' }); await new Promise(r => setTimeout(r, 250)); assert.equal(A.S.game, 'heist'); A.tx({ t: 'game', id: 'traps' }); await until(() => B.S.game === 'traps');
+B.tx({ t: 'game', id: 'traps' }); await new Promise(r => setTimeout(r, 250)); assert.equal(A.S.game, 'blackout'); A.tx({ t: 'game', id: 'traps' }); await until(() => B.S.game === 'traps');
 if (process.argv[2] === 'bots') { A.tx({ t: 'bot' }); A.tx({ t: 'bot' }); await until(() => A.S.players.length === 4); }
 A.tx({ t: 'start' });
 for (let r = 1; r <= 4; r++) {

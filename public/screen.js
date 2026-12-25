@@ -12,7 +12,7 @@ help.innerHTML = `<h2 id="fsh">Full screen</h2>${ios ? `<p>iPhones only allow th
 document.body.append(btn, note, help);
 
 const say = (t, ms) => { note.textContent = t; note.hidden = false; clearTimeout(hush); hush = setTimeout(() => { note.hidden = true; }, ms); };
-const paint = () => { const f = full(); btn.textContent = f ? 'Exit full screen' : 'Full screen'; btn.hidden = app || (!inRoom && !f) || phase === 'race' || (f && playing); };
+const paint = () => { const f = full(); btn.textContent = f ? 'Exit full screen' : 'Full screen'; btn.hidden = app || (!inRoom && !f) || !['lobby', 'build'].includes(phase) || (f && playing); };
 async function awake() { try { if (inRoom && !lock && !document.hidden) { lock = await nav.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } else if (!inRoom && lock) await lock.release(); } catch {} }
 
 btn.addEventListener('click', async () => {
@@ -27,5 +27,5 @@ document.addEventListener('click', () => { if (inRoom && !history.state?.room) h
 addEventListener('popstate', () => { if (inRoom && !history.state?.room) say('Go back again to leave the game.', 3500); });
 
 export function update(S, seated) {
-  inRoom = seated; phase = S?.phase || ''; playing = !!(seated && S?.g && !['lobby', 'end', 'tend'].includes(phase)); paint(); awake();
+  inRoom = seated; phase = S?.phase || ''; playing = !!(seated && S?.g && !['lobby', 'bend', 'tend'].includes(phase)); paint(); awake();
 }
