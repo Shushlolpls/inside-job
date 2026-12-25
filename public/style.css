@@ -60,3 +60,4 @@ ol{margin:0;padding-left:24px;display:grid;gap:6px}
 /* Room for the host's badge, which sits fixed in the bottom right corner. */
 #app{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}.stick{bottom:64px;box-shadow:0 64px 0 var(--bg)}
 @media(max-height:700px){.pad .key{height:13vh}}
+@media(max-height:700px){.tm h2{display:none}.tm .tools .key{min-height:66px;padding:3px 0 6px}.tm .tools canvas{width:28px;height:28px}.tm .row3 .btn,.tm .ed .btn,.tm .pl .btn{min-height:44px}.tm .ed,.tm .pl{gap:7px}}
