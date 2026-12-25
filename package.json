@@ -1,1 +1,1 @@
-{"name":"inside-job","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"dev":"node dev.mjs","test":"node test/sim.mjs"},"dependencies":{"ws":"^8.18.0"}}
+{"name":"inside-job","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"dev":"node dev.mjs","test":"node test/sim.mjs && node test/traps.mjs && node test/traps.mjs bots"},"dependencies":{"ws":"^8.18.0"}}

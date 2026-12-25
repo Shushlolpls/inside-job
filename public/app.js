@@ -1,5 +1,7 @@
 import { face, cast, scene } from './art.js';
 import { SCREENS } from './jobs.js';
+import * as traps from './traps.js';
+import { RULES } from './trapsim.js';
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const mem = { get(k) { try { return JSON.parse(sessionStorage.getItem(k) || localStorage.getItem(k)); } catch { return null; } }, set(k, v) { for (const s of ['sessionStorage', 'localStorage']) try { v == null ? window[s].removeItem(k) : window[s].setItem(k, JSON.stringify(v)); } catch {} } };
@@ -16,6 +18,7 @@ function connect(first) {
     if (s !== ws) return; const m = JSON.parse(e.data);
     if (m.t === 'joined') { want = { t: 'join', code: m.code, token: m.token }; mem.set('ij_seat', want); err = ''; history.replaceState(null, '', '#' + m.code); }
     if (m.t === 'error') { err = m.m; if (m.gone) mem.set('ij_seat', null); quit(); }
+    if (['p', 'splat', 'saved'].includes(m.t)) return traps.message(m);
     if (m.t === 'state') { skew = m.now - Date.now(); S = m; fx(); render(); }
   };
   s.onclose = e => {
@@ -36,7 +39,7 @@ function fx() {
   const j = S.g?.job, k = j ? S.g.idx + ':' + (j.flash?.n || 0) : '';
   if (k && k !== lastFlash && j.flash) { tone(620, .5, 'sawtooth', .07, 180); try { navigator.vibrate?.(120); } catch {} app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake'); }
   lastFlash = k;
-  const key = S.phase + (S.g?.idx ?? ''); if (key !== lastKey) { lastKey = key; peek = false; scrollTo(0, 0); if (S.phase === 'outcome') j.result === 'win' ? (tone(330, .3, 'triangle', .1), setTimeout(() => tone(495, .5, 'triangle', .1), 160)) : tone(150, .9, 'sawtooth', .07, 60); else if (S.phase !== 'lobby') tone(110, .5, 'triangle', .1, 80); $('#live').textContent = { role: 'Roles are out', brief: 'Next job: ' + j?.name, job: 'Go', vote: 'Vote', final: 'Final vote', end: 'The heist is over' }[S.phase] || ''; }
+  const key = S.phase + (S.g?.idx ?? S.g?.round ?? ''); if (key !== lastKey) { lastKey = key; peek = false; scrollTo(0, 0); if (S.phase === 'outcome') j.result === 'win' ? (tone(330, .3, 'triangle', .1), setTimeout(() => tone(495, .5, 'triangle', .1), 160)) : tone(150, .9, 'sawtooth', .07, 60); else if (S.phase !== 'lobby') tone(110, .5, 'triangle', .1, 80); $('#live').textContent = { role: 'Roles are out', brief: 'Next job: ' + j?.name, job: 'Go', vote: 'Vote', final: 'Final vote', end: 'The heist is over', build: 'Build your trap', race: 'Race', points: 'Round over', tend: 'Game over' }[S.phase] || ''; }
 }
 
 /* ---------- screens ---------- */
@@ -44,24 +47,33 @@ const P = id => S.players.find(p => p.id === id) || { name: 'Someone', mask: 0 }
 const who = id => id === S.you ? 'You' : esc(P(id).name);
 const host = () => S.host === S.you;
 const wait = t => host() ? '' : `<p class="note">${t}</p>`;
-const span = { role: 40, brief: 8, outcome: 8, vote: 45, cuffed: 7, final: 60, job: 75 };
+const span = { role: 40, brief: 8, outcome: 8, vote: 45, cuffed: 7, final: 60, job: 75, points: 22 };
 const top = (a, b) => `<div class="top"><span>${a}</span>${S.endsAt ? `<span class="clock" data-clock></span>` : `<span>${b || ''}</span>`}</div>${S.endsAt ? `<div class="bar"><i data-until="${S.endsAt}" data-span="${span[S.phase]}"></i></div>` : ''}`;
 const pips = () => `<div class="pips" role="img" aria-label="${S.g.results.filter(x => x === 'win').length} jobs done, ${S.g.results.filter(x => x === 'fail').length} failed">${Array.from({ length: S.g.total }, (_, i) => `<i class="${S.g.results[i] || (i === S.g.results.length ? 'now' : '')}"></i>`).join('')}</div>`;
 const how = () => `<div class="panel"><h2>How it works</h2><ol><li>Your crew has five jobs. Finish three and you steal the prize.</li><li>One of you is secretly the insider, trying to make the jobs fail.</li><li>Everyone’s phone shows something different, so talk constantly.</li><li>After a failed job, vote on who to cuff. A cuffed insider can’t sabotage the next job.</li><li>At the end, name the insider. Points carry over between heists.</li></ol></div>`;
+const howT = () => `<div class="panel"><h2>How it works</h2><ol><li>Everyone builds one section of an obstacle course. You each get different traps.</li><li>Test your section. You have to clear it once to lock it in.</li><li>Then everyone races through every section. If you die, you restart that section.</li><li>Finishing early scores points, and so does each person your trap catches, up to 5.</li><li>There are four rounds. Whoever comes last adds a silly rule that stays for the rest of the game, and gets 2 extra trap points.</li></ol></div>`;
+const table = g => `<div class="score over">${g.last.map(x => `<div class="${x.id === S.you ? 'rat' : ''}">${face(cast(P(x.id).mask), 50)}<div><b>${esc(P(x.id).name)}</b>${x.a.map(q => `<small>+${q[1]} ${esc(q[0])}</small>`).join('') || '<small>No points this round</small>'}<small>${x.deaths ? `Died ${x.deaths} ${x.deaths === 1 ? 'time' : 'times'}` : 'Never died'}</small></div><em aria-label="${g.pts[x.id]} points this game">${g.pts[x.id]}</em></div>`).join('')}</div>`;
 const V = {
-  home: () => `${scene(cast(0, '#d8301f'), [cast(1), cast(2), cast(3), cast(4)])}<div class="gap"></div><div class="over"><h1>Inside Job</h1><p>A heist for 3 to 8 phones. One of you is the insider.</p></div>
+  points() { const g = S.g; return `${top(`Round ${g.round} of ${g.rounds}`)}<h1>${who(g.last[0].id)} ${g.last[0].id === S.you ? 'win' : 'wins'} the round</h1>${g.chosen ? `<div class="order"><span>${who(g.picker)} added a rule</span><strong>${RULES[g.chosen].name}</strong><div>${RULES[g.chosen].text}</div></div>` : g.picker === S.you ? `<div><h2>You came last. Add a rule</h2><p class="hint">It stays for the rest of the game.</p></div><div class="sw">${g.offer.map(k => `<button class="key rule" data-tx='{"t":"rule","id":"${k}"}'><strong>${RULES[k].name}</strong><small>${RULES[k].text}</small></button>`).join('')}</div>` : `<p class="flash">${who(g.picker)} came last and is choosing a new rule.</p>`}${table(g)}${g.rules.length ? `<p class="hint">In play: ${g.rules.map(k => RULES[k].name).join(', ')}</p>` : ''}`; },
+  tend() {
+    const g = S.g, best = Math.max(...Object.values(g.pts)), w = g.ids.filter(i => g.pts[i] === best), rest = S.players.filter(p => p.id !== w[0]).slice(0, 4);
+    return `${scene(cast(P(w[0]).mask), rest.map(p => cast(p.mask)))}<div class="gap"></div><div class="over"><h1>${w.length > 1 ? 'It’s a tie' : `${who(w[0])} ${w[0] === S.you ? 'win' : 'wins'}`}</h1><p>${w.length > 1 ? w.map(who).join(' and ') + ` on ${best} points.` : `${best} points after four rounds.`}</p></div>${table({ ...g, last: [...g.last].sort((a, b) => g.pts[b.id] - g.pts[a.id]) })}
+    <div class="end">${host() ? `<button class="btn red" data-tx='{"t":"again"}'>Play again</button><button class="btn dim" data-tx='{"t":"lobby"}'>Back to the room</button>` : `<p class="note">Waiting for ${esc(P(S.host).name)}.</p>`}</div>`;
+  },
+  home: () => `${scene(cast(0, '#d8301f'), [cast(1), cast(2), cast(3), cast(4)])}<div class="gap"></div><div class="over"><h1>Inside Job</h1><p>Party games for 2 to 8 phones. Lie to your friends, or trap them.</p></div>
     ${err ? `<p class="err over" role="alert">${esc(err)}</p>` : ''}
     <form id="join" class="over" style="display:grid;gap:12px"><label class="field">Your name<input id="name" maxlength="14" autocomplete="off" value="${esc(draft.name)}"></label>
     <label class="field">Room code<div class="row"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(draft.code)}"><button class="btn">Join</button></div></label></form>
     <button class="btn red over" data-do="create">Start a new room</button>${mem.get('ij_seat') ? `<button class="link" data-do="rejoin">Rejoin my last room</button>` : ''}<button class="link" data-do="rules">${rules ? 'Hide the rules' : 'How to play'}</button>${rules ? how() : ''}`,
   connecting: () => `<div class="big">${face(cast(0, '#d8301f'), 150)}<h1>${S ? 'Reconnecting' : 'Knocking'}</h1><p>The first knock can take a few seconds.</p><button class="link" data-do="cancel">Cancel</button></div>`,
   lobby() {
-    const n = S.players.filter(p => p.on).length;
+    const n = S.players.filter(p => p.on).length, tg = S.game === 'traps', min = tg ? 2 : 3;
     return `<div class="top"><span>Room code</span><button class="link" data-do="leave">Leave</button></div><div class="code">${S.code}</div>
+    <div class="games">${[['heist', 'Inside Job', '3 to 8. One of you is ruining the heist.'], ['traps', 'Trap Makers', '2 to 8. Race through each other’s traps. Loser adds a rule.']].map(([id, a, b]) => `<button aria-pressed="${S.game === id}" data-tx='{"t":"game","id":"${id}"}' ${host() ? '' : 'disabled'}><strong>${a}</strong><small>${b}</small></button>`).join('')}</div>
     <button class="btn dim" data-do="share">${copied ? 'Link copied' : 'Invite friends'}</button>${S.note ? `<p class="err">${esc(S.note)}</p>` : ''}
     <div class="crew">${S.players.map(p => `<div class="${p.on ? '' : 'off'}">${face(cast(p.mask), 64)}<span>${esc(p.name)}</span><small>${p.id === S.you ? 'You' : p.bot ? 'Bot' : p.id === S.host ? 'Host' : p.on ? 'Ready' : 'Away'}${p.score ? `, ${p.score} pts` : ''}</small>${host() && p.id !== S.you ? `<button class="link" data-kick="${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</div>`).join('')}</div>
-    <button class="link" data-do="rules">${rules ? 'Hide the rules' : 'How to play'}</button>${rules ? how() : ''}
-    <div class="end stick">${host() ? `${S.players.length < 8 ? `<button class="btn dim" data-tx='{"t":"bot"}'>Add a bot</button>` : ''}<button class="btn red" data-tx='{"t":"start"}' ${n < 3 ? 'disabled' : ''}>${n < 3 ? `Need ${3 - n} more` : 'Start the heist'}</button>` : `<p class="note">Waiting for ${esc(P(S.host).name)} to start.</p>`}</div>`;
+    <button class="link" data-do="rules">${rules ? 'Hide the rules' : 'How to play'}</button>${rules ? tg ? howT() : how() : ''}
+    <div class="end stick">${host() ? `${S.players.length < 8 ? `<button class="btn dim" data-tx='{"t":"bot"}'>Add a bot</button>` : ''}<button class="btn red" data-tx='{"t":"start"}' ${n < min ? 'disabled' : ''}>${n < min ? `Need ${min - n} more` : tg ? 'Start building' : 'Start the heist'}</button>` : `<p class="note">Waiting for ${esc(P(S.host).name)} to start.</p>`}</div>`;
   },
   role() {
     const g = S.g, done = g.ready.includes(S.you), others = S.players.filter(p => p.id !== S.you).slice(0, 4).map(p => cast(p.mask));
@@ -95,8 +107,8 @@ const V = {
 function html() {
   if (!S) return want ? V.connecting() : V.home();
   if (!ws) return V.connecting();
-  if (S.g && !S.g.playing && S.phase !== 'end') return `<div class="big">${face(cast(P(S.you).mask), 150)}<h1>Heist in progress</h1><p>You’re in for the next one. This room is on job ${Math.max(1, S.g.idx + 1)} of ${S.g.total}.</p></div>`;
-  return V[S.phase]() + `<div style="text-align:center"><button class="link" data-do="sound">Sound ${sound ? 'on' : 'off'}</button>${host() && S.g && S.phase !== 'end' ? `<button class="link" data-do="abort">End heist</button>` : ''}</div>`;
+  if (S.g && !S.g.playing && !['end', 'tend'].includes(S.phase)) return `<div class="big">${face(cast(P(S.you).mask), 150)}<h1>Game in progress</h1><p>You’re in for the next one. This room is on ${S.game === 'traps' ? `round ${S.g.round} of ${S.g.rounds}` : `job ${Math.max(1, S.g.idx + 1)} of ${S.g.total}`}.</p></div>`;
+  return V[S.phase]() + `<div style="text-align:center"><button class="link" data-do="sound">Sound ${sound ? 'on' : 'off'}</button>${host() && S.g && !['end', 'tend'].includes(S.phase) ? `<button class="link" data-do="abort">End game</button>` : ''}</div>`;
 }
 // Update in place, so a button is never swapped out from under a finger.
 function morph(a, b) {
@@ -109,9 +121,12 @@ function morph(a, b) {
   y.forEach((n, i) => x[i] ? morph(x[i], n) : a.append(n)); x.slice(y.length).forEach(n => n.remove());
 }
 let lastScreen = '';
+const tx2 = { tx, tone, skew: () => skew };
 function render() {
+  if (S && ws && S.game === 'traps' && ['build', 'race'].includes(S.phase) && S.g.playing) { lastScreen = 'traps'; traps.mount(app, S, tx2); return clocks(); }
+  traps.unmount();
   const t = document.createElement('template'); t.innerHTML = html();
-  const key = !S || !ws ? 'home' + !!want : S.phase + (S.g?.idx ?? '');
+  const key = !S || !ws ? 'home' + !!want : S.phase + (S.g?.idx ?? S.g?.round ?? '');
   if (key !== lastScreen) { lastScreen = key; app.replaceChildren(t.content); } else { const d = document.createElement('div'); d.append(t.content); const x = [...app.childNodes], y = [...d.childNodes]; y.forEach((n, i) => x[i] ? morph(x[i], n) : app.append(n)); x.slice(y.length).forEach(n => n.remove()); }
   clocks();
 }
@@ -119,7 +134,7 @@ let beep = 0;
 function clocks() {
   const now = Date.now() + skew;
   document.querySelectorAll('[data-until]').forEach(e => { e.style.width = Math.max(0, Math.min(100, (e.dataset.until - now) / 10 / e.dataset.span)) + '%'; });
-  const c = $('[data-clock]'); if (c && S) { const s = Math.max(0, Math.ceil((S.endsAt - now) / 1000)); c.textContent = `0:${String(s).padStart(2, '0')}`; if (s >= 60) c.textContent = `1:${String(s - 60).padStart(2, '0')}`; if (s <= 5 && s > 0 && s !== beep && S.phase === 'job') tone(880, .08); beep = s; }
+  const c = $('[data-clock]'); if (c && S) { const s = Math.max(0, Math.ceil((S.endsAt - now) / 1000)); c.textContent = `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; if (s <= 5 && s > 0 && s !== beep && ['job', 'build', 'race'].includes(S.phase)) tone(880, .08); beep = s; }
 }
 setInterval(clocks, 200);
 

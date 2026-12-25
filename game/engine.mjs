@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { JOBS, HEISTS, BONUSES } from './content.mjs';
+import { traps } from './traps.mjs';
 import { rnd, pick, shuffle, chance } from './util.mjs';
 
 const rooms = new Map(), TOTAL = 5, NEED = 3, MAXP = 8, MINP = 3;
@@ -13,9 +14,10 @@ const by = (r, id) => r.players.find(p => p.id === id);
 
 /* ---------- views: each phone only receives what its player may know ---------- */
 function view(r, me) {
-  const g = r.g, v = { t: 'state', now: Date.now(), code: r.code, host: r.host, you: me, phase: r.phase, endsAt: r.endsAt, note: r.note,
+  const g = r.g, v = { t: 'state', now: Date.now(), code: r.code, host: r.host, game: r.game, you: me, phase: r.phase, endsAt: r.endsAt, note: r.note,
     players: r.players.map(p => ({ id: p.id, name: p.name, mask: p.mask, on: p.on || p.bot, bot: p.bot, score: p.score })) };
   if (!g) return v;
+  if (g.traps) { v.g = traps.view(r, me); return v; }
   const evil = g.insider === me, J = g.J, def = J && JOBS[J.id];
   v.g = { heist: g.heist.name, line: g.heist.line, idx: g.idx, total: TOTAL, need: NEED, results: g.results, cuffed: g.cuffed, evil, ids: g.ids, playing: g.ids.includes(me),
     bonus: g.bonus[me]?.text, ready: g.ready, voted: Object.keys(g.votes), myVote: g.votes[me] ?? null, tally: g.tally };
@@ -32,7 +34,10 @@ const push = r => { r.dirty = false; for (const p of r.players) if (p.ws) send(p
 
 /* ---------- flow ---------- */
 function phase(r, name, s) { r.phase = name; secs(r, s); r.dirty = true; }
+const trapApi = r => ({ active: () => active(r), bot: id => !!by(r, id)?.bot, phase: (n, s) => phase(r, n, s), send: (id, m) => { const p = by(r, id); if (p) send(p, m); }, all: m => { for (const p of r.players) if (p.ws) send(p, m); }, score: (id, n) => { const p = by(r, id); if (p) p.score += n; } });
+const minP = r => r.game === 'traps' ? traps.min : MINP;
 function start(r) {
+  if (r.game === 'traps') { r.players = r.players.filter(p => p.on || p.bot); r.note = null; r.g = null; return traps.start(r, present(r), trapApi(r)); }
   r.players = r.players.filter(p => p.on || p.bot); r.note = null;
   r.g = null;
   const ids = present(r), heist = pick(HEISTS), humans = r.players.filter(p => !p.bot);
@@ -85,6 +90,7 @@ function end(r) {
 }
 function toLobby(r, note) { r.g = null; r.note = note || null; phase(r, 'lobby', 0); }
 function advance(r) {
+  if (r.g?.traps) return traps.advance(r, trapApi(r));
   const g = r.g, w = g?.results.filter(x => x === 'win').length, f = g?.results.length - w;
   switch (r.phase) {
     case 'role': case 'cuffed': return nextJob(r);
@@ -105,12 +111,14 @@ function act(r, p, m) {
   if (r.phase === 'lobby') {
     if (host && m.t === 'bot' && r.players.length < MAXP) r.players.push(mk(r, pick(BOTS.filter(n => !r.players.some(x => x.name === n))), true));
     if (host && m.t === 'kick' && m.id !== p.id) { const x = by(r, m.id); if (x) { x.ws?.close(4001); r.players = r.players.filter(q => q !== x); } }
-    if (host && m.t === 'start' && present(r).length >= MINP) start(r);
+    if (host && m.t === 'start' && present(r).length >= minP(r)) start(r);
+    if (host && m.t === 'game' && ['heist', 'traps'].includes(m.id)) r.game = m.id;
     r.dirty = true; return;
   }
-  if (m.t === 'again' && host && r.phase === 'end') { if (present(r).length >= MINP) start(r); else toLobby(r, 'You need at least 3 players.'); return; }
+  if (m.t === 'again' && host && ['end', 'tend'].includes(r.phase)) { if (present(r).length >= minP(r)) start(r); else toLobby(r, `You need at least ${minP(r)} players.`); return; }
   if (m.t === 'lobby' && host) return toLobby(r);
   if (!g.ids.includes(p.id)) return;
+  if (g.traps) return traps.act(r, p, m, trapApi(r));
   if (m.t === 'ready' && r.phase === 'role' && !g.ready.includes(p.id)) { g.ready.push(p.id); r.dirty = true; }
   if (r.phase === 'job' && !g.J.result) {
     const d = JOBS[g.J.id];
@@ -135,7 +143,8 @@ function tick() {
     if (r.phase === 'lobby') { const n = r.players.length; r.players = r.players.filter(p => p.on || p.bot || now - p.off < 60000); if (n !== r.players.length) r.dirty = true; }
     newHost(r);
     const g = r.g;
-    if (g && !['lobby', 'end'].includes(r.phase)) {
+    if (g?.traps) { if (r.phase !== 'tend') { if (active(r).length < 2) toLobby(r, 'Too many people left.'); else traps.tick(r, trapApi(r)); } }
+    else if (g && !['lobby', 'end'].includes(r.phase)) {
       const ins = by(r, g.insider), ids = active(r).filter(i => g.ids.includes(i));
       if (!ins?.bot && !ins?.on && now - ins.off > 45000) { toLobby(r, 'The insider left, so that heist is off.'); }
       else if (ids.length < 2) toLobby(r, 'Too many people left.');
@@ -164,6 +173,8 @@ function tick() {
 }
 setInterval(tick, Math.max(20, 200 / SPEED));
 
+setInterval(() => { for (const r of rooms.values()) if (r.phase === 'race') try { traps.fast(r, trapApi(r)); } catch (e) { console.error(e); } }, 100);
+
 /* ---------- sockets ---------- */
 const clean = s => String(s ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, '').replace(/\s+/g, ' ').trim().slice(0, 14);
 export function attach(wss) {
@@ -183,7 +194,7 @@ export function attach(wss) {
           if (rooms.size >= 60) return bad('Too many games are running. Try again soon.');
           const name = clean(m.name); if (!name) return bad('Type your name first.');
           let code; do code = Array.from({ length: 4 }, () => LET[rnd(LET.length)]).join(''); while (rooms.has(code));
-          r = { code, players: [], phase: 'lobby', g: null, endsAt: 0, note: null }; p = mk(r, name); r.host = p.id; r.players.push(p); rooms.set(code, r);
+          r = { code, players: [], phase: 'lobby', game: 'heist', g: null, endsAt: 0, note: null }; p = mk(r, name); r.host = p.id; r.players.push(p); rooms.set(code, r);
         } else if (m.t === 'join') {
           r = rooms.get(String(m.code || '').toUpperCase().trim()); if (!r) return ws.send(JSON.stringify({ t: 'error', m: 'No room with that code.', gone: !!m.token }));
           p = m.token && r.players.find(x => x.token === m.token);

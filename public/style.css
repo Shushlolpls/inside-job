@@ -49,3 +49,11 @@ ol{margin:0;padding-left:24px;display:grid;gap:6px}
 @media(prefers-reduced-motion:reduce){.track i{transition:none}}
 .gap{height:min(400px,42vh)}.role .gap{height:auto}
 .stick{position:sticky;bottom:0;background:var(--bg);padding-block:10px;z-index:1}.crew .link{min-height:36px}.row .btn,.stick .btn{min-height:54px}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.games button{background:var(--panel);border:1px solid var(--line);border-radius:3px;padding:12px;text-align:left}.games button:disabled{opacity:1}.games [aria-pressed=true]{background:#5e1512;border-color:var(--bone)}.games [aria-pressed=false]:disabled{opacity:.45}.games strong{display:block;font:700 26px/1 var(--h)}.games small{display:block;font-size:17px;line-height:1.2;margin-top:6px}
+.tm{display:flex;flex-direction:column;gap:10px;flex:1;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.tm [hidden]{display:none!important}.tmc{display:block;width:calc(100% + 40px);margin-inline:-20px;touch-action:none;background:#170d0e}
+.st{min-height:27px;color:#f0c98a}.ed,.pl{display:grid;gap:10px}.tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.tools .key{flex-direction:column;padding:6px 0 9px;font-size:15px;line-height:1.1;min-height:86px}.tools canvas{width:34px;height:34px}.tools small{font-size:15px;color:var(--soft);min-height:16px}.tools [aria-pressed=true]{background:#5e1512;border-color:var(--bone)}
+.row3{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:8px}.row3 .btn,.ed .btn,.pl .btn{min-height:52px;font-size:23px;padding-inline:6px}
+.pad{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:10px;touch-action:none}.pad .key{height:min(120px,18vh);touch-action:none}.pad .key:last-child{background:var(--bone);color:#170d0e}.pad .dn{filter:brightness(1.35);transform:translateY(2px)}.pad svg{pointer-events:none}.grow{flex:1}
+.prog{height:34px;position:relative;border-bottom:3px solid var(--line);margin-right:30px}.prog img{position:absolute;bottom:0;width:30px;height:32px;opacity:.6}.prog .me{opacity:1;z-index:1}
+@media(max-height:700px){.tools .key{min-height:74px}.pad .key{height:15vh}.tm{gap:7px}}
+.flip{transform:scaleY(-1)}.sw .rule{flex-direction:column;min-height:66px;gap:2px}.rule small{font:500 18px/1.2 Grenze,serif;color:var(--soft)}
