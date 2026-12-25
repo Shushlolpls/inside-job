@@ -61,3 +61,8 @@ ol{margin:0;padding-left:24px;display:grid;gap:6px}
 #app{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}.stick{bottom:64px;box-shadow:0 64px 0 var(--bg)}
 @media(max-height:700px){.pad .key{height:13vh}}
 @media(max-height:700px){.tm h2{display:none}.tm .tools .key{min-height:66px;padding:3px 0 6px}.tm .tools canvas{width:28px;height:28px}.tm .row3 .btn,.tm .ed .btn,.tm .pl .btn{min-height:44px}.tm .ed,.tm .pl{gap:7px}}
+html,body{overscroll-behavior:none}
+.fs{position:fixed;left:max(18px,env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:5;min-height:44px;padding:4px 14px;font-size:18px;background:#35211f;color:var(--ink);border:1px solid #8a6a52;border-radius:3px}.fs[hidden],.fsnote[hidden]{display:none}
+.fsnote{position:fixed;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:6;width:max-content;max-width:calc(100% - 40px);background:var(--bone);color:#170d0e;padding:12px 18px;border-radius:3px}
+.fshelp{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:3px;padding:22px;max-width:min(400px,calc(100% - 40px))}.fshelp::backdrop{background:#0b0607cc}.fshelp ol{padding-left:24px;margin:12px 0 18px}.fshelp p{margin-top:10px}.fshelp form{margin-top:16px}
+@media(max-height:700px){.fs{bottom:calc(6px + env(safe-area-inset-bottom,0px));min-height:40px}}

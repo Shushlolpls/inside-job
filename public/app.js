@@ -1,6 +1,7 @@
 import { face, cast, scene } from './art.js';
 import { SCREENS } from './jobs.js';
 import * as traps from './traps.js';
+import * as screen from './screen.js';
 import { RULES } from './trapsim.js';
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -16,7 +17,7 @@ function connect(first) {
   s.onopen = () => { tries = 0; s.send(JSON.stringify(want)); };
   s.onmessage = e => {
     if (s !== ws) return; const m = JSON.parse(e.data);
-    if (m.t === 'joined') { want = { t: 'join', code: m.code, token: m.token }; mem.set('ij_seat', want); err = ''; history.replaceState(null, '', '#' + m.code); }
+    if (m.t === 'joined') { want = { t: 'join', code: m.code, token: m.token }; mem.set('ij_seat', want); err = ''; history.replaceState(history.state, '', '#' + m.code); }
     if (m.t === 'error') { err = m.m; if (m.gone) mem.set('ij_seat', null); quit(); }
     if (['p', 'splat', 'saved'].includes(m.t)) return traps.message(m);
     if (m.t === 'state') { skew = m.now - Date.now(); S = m; fx(); render(); }
@@ -123,6 +124,7 @@ function morph(a, b) {
 let lastScreen = '';
 const tx2 = { tx, tone, skew: () => skew };
 function render() {
+  screen.update(S, !!(S && want));
   if (S && ws && S.game === 'traps' && ['build', 'race'].includes(S.phase) && S.g.playing) { lastScreen = 'traps'; traps.mount(app, S, tx2); return clocks(); }
   traps.unmount();
   const t = document.createElement('template'); t.innerHTML = html();
